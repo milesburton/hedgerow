@@ -51,3 +51,6 @@ break crop yields more (see [Crops, soil and yield](../../model/crops/)).
 (`#seed=1234`), so friends can compare decisions on the same five years.
 
 Your game saves in the browser automatically.
+
+`#demo` opens a fixed example farm in its second summer, played by the `adapt` strategy. It
+never overwrites your saved game, and milesburton.com uses it for the project card.

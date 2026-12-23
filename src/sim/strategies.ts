@@ -12,10 +12,19 @@ const apply = (state: FarmState, decisions: readonly Decision[]): FarmState =>
   }, state);
 
 export function play(strategy: Strategy, seed: number): FarmState {
+  return playSeasons(strategy, seed, Number.POSITIVE_INFINITY);
+}
+
+/** Play a strategy for a number of seasons, or until the game ends. */
+export function playSeasons(strategy: Strategy, seed: number, seasons: number): FarmState {
   let state = newGame(seed);
-  while (state.status === 'playing') state = endSeason(apply(state, strategy(state)));
+  while (state.status === 'playing' && state.turn < seasons) state = endSeason(apply(state, strategy(state)));
   return state;
 }
+
+/** The farm shown by `#demo`: the adapt strategy on a fixed seed, in its second summer. */
+export const DEMO = { seed: 2024, seasons: 7 } as const;
+export const demoFarm = (): FarmState => playSeasons(adapt, DEMO.seed, DEMO.seasons);
 
 const plantAll = (state: FarmState, choose: (f: Field) => Crop): Decision[] =>
   state.season === 'autumn'

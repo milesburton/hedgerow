@@ -13,6 +13,7 @@ import {
   seasonLabel,
   variableCostPerHa,
 } from './sim/engine.ts';
+import { demoFarm } from './sim/strategies.ts';
 import type { Crop, Decision, FarmState, Field, NewsItem } from './sim/types.ts';
 import { drawFarm, fieldAt, MAP_HEIGHT, MAP_WIDTH } from './view/map.ts';
 import { setMuted, sounds } from './view/sound.ts';
@@ -45,7 +46,12 @@ function seedFromUrl(): number | null {
   return match ? Number(match[1]) : null;
 }
 
+function isDemo(): boolean {
+  return location.hash === '#demo';
+}
+
 function loadGame(): FarmState {
+  if (isDemo()) return demoFarm();
   const seed = seedFromUrl();
   if (seed !== null) return newGame(seed);
   try {
@@ -58,6 +64,7 @@ function loadGame(): FarmState {
 }
 
 function save(): void {
+  if (isDemo()) return;
   localStorage.setItem(SAVE_KEY, JSON.stringify(ui.state));
 }
 
@@ -437,6 +444,12 @@ document.addEventListener('keydown', (event) => {
 window.addEventListener('hashchange', () => {
   const seed = seedFromUrl();
   if (seed !== null) restart(seed);
+  else if (isDemo()) {
+    ui.state = demoFarm();
+    ui.selected = null;
+    $('#end').hidden = true;
+    render();
+  }
 });
 new ResizeObserver(() => drawMap()).observe(canvas);
 

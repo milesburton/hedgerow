@@ -12,7 +12,7 @@ import {
   soilFactor,
 } from '../src/sim/engine.ts';
 import { draws } from '../src/sim/rng.ts';
-import { adapt, carryOn, play, rotation } from '../src/sim/strategies.ts';
+import { adapt, carryOn, DEMO, demoFarm, play, rotation } from '../src/sim/strategies.ts';
 import type { Decision, FarmState, Field } from '../src/sim/types.ts';
 
 const must = (state: FarmState, decision: Decision): FarmState => {
@@ -226,5 +226,19 @@ describe('wildflower margins', () => {
     expect(yearTwo.some((r) => r.ledger.some((l) => l.label === 'Spring drilling'))).toBe(false);
     const back = must(nextAutumn, { kind: 'plant', fieldId: 'brook', crop: 'winterWheat' });
     expect(field(back, 'brook').drilled).toBe(false);
+  });
+});
+
+describe('the demo farm', () => {
+  it('is the same every time, in summer, still farming, with crops and margins in the ground', () => {
+    const demo = demoFarm();
+    expect(demo).toEqual(demoFarm());
+    expect(demo.turn).toBe(DEMO.seasons);
+    expect(demo.season).toBe('summer');
+    expect(demo.status).toBe('playing');
+    const crops = new Set(demo.fields.map((f) => f.crop));
+    expect(crops.has('wildflowerMargin')).toBe(true);
+    expect(crops.has('solar')).toBe(true);
+    expect([...crops].some((c) => c !== null && CROPS[c].commodity !== null)).toBe(true);
   });
 });

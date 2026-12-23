@@ -1,0 +1,46 @@
+---
+title: Numbers and sources
+description: Where the game's figures come from.
+---
+
+All figures are rounded game values. They sit inside published UK ranges for 2024-25, but they are not
+quotes or forecasts. They all live in `src/sim/config.ts`.
+
+| Figure | Game value | Basis |
+|---|---|---|
+| Wheat yield | 8.0 t/ha on average soil | UK five-year average is about 8 t/ha (Defra cereal and oilseed production statistics) |
+| Barley, rape, beans | 7.2 / 5.8, 3.3, 3.9 t/ha | Defra and AHDB averages |
+| Base prices | Wheat £185/t, barley £165/t, rape £400/t, beans £230/t | AHDB market prices, 2024-25 |
+| Variable costs | Wheat about £625/ha | Within the range in the John Nix *Farm Management Pocketbook* and AHDB cost surveys |
+| Fixed costs | £450/ha a year | Machinery, labour and overheads for a 200 ha arable farm (Farm Business Survey) |
+| Delinked payments | £22k → £3k, 2024-27 | Defra's published reductions applied to a farm of this size |
+| SFI margin | £700/ha a year | Close to the SFI 2023 flower-rich margin rate |
+| Solar rent | £2,000/ha a year | Typical published solar lease rents in England |
+| Land value | £24,000/ha | Around the English arable average (Savills, Knight Frank farmland indices) |
+| Inheritance tax | £2.5m allowance, 20% above it, 10 years | GOV.UK: agricultural and business property relief reform |
+| Interest | 7.5% loan, 9.5% overdraft | Bank base rate plus typical agricultural margins |
+| Fertiliser spike | +60% index | Ammonium nitrate roughly tripled in 2022; the game's shock is milder and decays |
+
+## Event chances
+
+Each season the weather for that season is rolled:
+
+| Event | Chance |
+|---|---|
+| Wet autumn | 22% |
+| Flea beetle | 30% |
+| Flood | 18% |
+| Dry spring | 20% |
+| Drought | 15% |
+| Wet harvest | 15% |
+
+Market shocks are rolled separately:
+
+| Shock | Chance |
+|---|---|
+| Fertiliser spike | 8% |
+| Fuel spike | 6% |
+| Grain slump | 10% |
+| Grain rally | 10% |
+
+These are tuned for play, not measured.

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Hedgerow: keep a British family farm going through the end of farm payments, new inheritance tax rules, price shocks and wild weather." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌾</text></svg>" />
+    <title>Hedgerow: a UK farm survival sim</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <h1>Hedgerow</h1>
+        <p id="season"></p>
+      </div>
+      <div id="stats" class="stats"></div>
+      <div class="tools">
+        <button id="mute" type="button"></button>
+        <button id="new" type="button">New farm</button>
+        <a href="./docs/" class="docs" target="_blank" rel="noopener">How it works</a>
+      </div>
+    </header>
+    <main>
+      <section class="board">
+        <canvas id="map" aria-label="Map of Home Farm. Click a field to plan its crop."></canvas>
+        <div class="next">
+          <p id="warning" role="status"></p>
+          <button id="next" type="button" class="primary"></button>
+        </div>
+        <section id="ledger" class="panel"></section>
+      </section>
+      <aside>
+        <section id="field" class="panel"></section>
+        <section id="farm" class="panel"></section>
+        <section id="prices" class="panel"></section>
+        <section id="news" class="panel"></section>
+      </aside>
+    </main>
+    <div id="toast" role="alert" hidden></div>
+    <div id="end" class="modal" hidden>
+      <div class="card">
+        <h2 id="end-title">Game over</h2>
+        <div id="end-body"></div>
+        <button id="again" type="button" class="primary">Farm again</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,5 +1,16 @@
 import './style.css';
-import { CROPS, FARM_SHOP, MONEY, PLANTABLE, SCHEMES, START, SUCCESSION } from './sim/config.ts';
+import {
+  CROPS,
+  FARM_SHOP,
+  GRAZING,
+  LIVESTOCK,
+  MONEY,
+  PLANTABLE,
+  SCHEMES,
+  START,
+  STOCK_BUYING_SEASON,
+  SUCCESSION,
+} from './sim/config.ts';
 import {
   averageSoil,
   biodiversity,
@@ -7,18 +18,21 @@ import {
   decide,
   endSeason,
   expectedYield,
+  grazingHa,
+  grazingNeedHa,
   inheritanceTax,
   netWorth,
   newGame,
   seasonLabel,
+  stockRoom,
   variableCostPerHa,
 } from './sim/engine.ts';
 import { demoFarm } from './sim/strategies.ts';
-import type { Crop, Decision, FarmState, Field, NewsItem } from './sim/types.ts';
+import type { Crop, Decision, FarmState, Field, Livestock, NewsItem } from './sim/types.ts';
 import { drawFarm, fieldAt, MAP_HEIGHT, MAP_WIDTH } from './view/map.ts';
 import { setMuted, sounds } from './view/sound.ts';
 
-const SAVE_KEY = 'hedgerow-save-v1';
+const SAVE_KEY = 'hedgerow-save-v2';
 const money = (n: number): string => `${n < 0 ? '−' : ''}£${Math.abs(Math.round(n)).toLocaleString('en-GB')}`;
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
@@ -130,6 +144,7 @@ function drawMap(): void {
 function render(): void {
   renderHeader();
   renderField();
+  renderStock();
   renderFarm();
   renderPrices();
   renderNews();
@@ -182,9 +197,13 @@ function renderField(): void {
     const problem = canPlant(ui.state, field, crop);
     const margin = marginPerHa(field, crop);
     const chosen = field.crop === crop;
+    const detail =
+      crop === 'grassLey'
+        ? `spring sown · ${money(-variableCostPerHa(crop, ui.state.prices))}/ha to sow · grazes ${LIVESTOCK.ewes.perHa} ewes or ${LIVESTOCK.cows.perHa} cows a ha`
+        : `${CROPS[crop].sown === 'none' ? '' : `${CROPS[crop].sown} sown · `}est. ${money(margin)}/ha · ${money(margin * field.hectares)}`;
     return `<button class="crop ${chosen ? 'chosen' : ''}" data-plant="${crop}" ${problem ? `disabled title="${esc(problem)}"` : ''}>
       <span>${CROPS[crop].label}</span>
-      <small>${CROPS[crop].sown === 'none' ? '' : `${CROPS[crop].sown} sown · `}est. ${money(margin)}/ha · ${money(margin * field.hectares)}</small>
+      <small>${detail}</small>
     </button>`;
   }).join('');
   panel.innerHTML = `
@@ -212,6 +231,45 @@ function planSummary(): string {
     )
     .join('');
   return `<ul class="plan">${rows}</ul>`;
+}
+
+function stockRow(kind: Livestock): string {
+  const s = ui.state;
+  const spec = LIVESTOCK[kind];
+  const room = stockRoom(s, kind);
+  const buying = Math.min(spec.batch, room) || spec.batch;
+  const why =
+    s.season !== STOCK_BUYING_SEASON
+      ? 'Breeding stock are bought at the autumn sales.'
+      : kind === 'cows' && s.turn < s.tbUntil
+        ? 'TB restrictions: no cattle can come onto the farm.'
+        : room === 0
+          ? grazingHa(s) > 0
+            ? 'The grass is fully stocked: sow another ley, or sell some stock.'
+            : 'No spare grass: sow a grass ley first.'
+          : '';
+  const selling = Math.min(spec.batch, s.stock[kind]) || spec.batch;
+  const product = s.prices[spec.product];
+  return `<div class="action"><div><b>${spec.label}: ${s.stock[kind]}</b><small>${spec.young[0]?.toUpperCase()}${spec.young.slice(1)} sold in ${spec.saleSeason} at about ${money(product)} each. Buy at ${money(spec.buyPrice)}, sell at ${money(spec.sellPrice)}.</small></div>
+    <div class="seg"><button data-buy="${kind}" data-head="${buying}" ${why ? `disabled title="${esc(why)}"` : ''}>+${buying}</button><button data-sellstock="${kind}" data-head="${selling}" ${s.stock[kind] === 0 ? 'disabled' : ''}>−${selling}</button></div></div>`;
+}
+
+function renderStock(): void {
+  const s = ui.state;
+  const grass = grazingHa(s);
+  const need = grazingNeedHa(s);
+  const short = need - grass > 0.01;
+  $('#stock').innerHTML = `
+    <h2>Livestock</h2>
+    ${stockRow('ewes')}
+    ${stockRow('cows')}
+    <p class="hint small ${short ? 'bad' : ''}">${
+      grass === 0 && need === 0
+        ? 'Sow a grass ley on a field to graze sheep or cattle. Stock are bought at the autumn sales.'
+        : `Grass: ${grass} ha established, ${need.toFixed(1)} ha grazed.${
+            short ? ` Short of grass: buying in feed at ${money(GRAZING.shortfallPerHa)}/ha a season.` : ''
+          }`
+    }</p>`;
 }
 
 function renderFarm(): void {
@@ -247,6 +305,7 @@ function renderPrices(): void {
   $('#prices').innerHTML = `<h2>Markets</h2><div class="prices">
     <span>Wheat <b>${money(p.wheat)}/t</b></span><span>Barley <b>${money(p.barley)}/t</b></span>
     <span>Rape <b>${money(p.rape)}/t</b></span><span>Beans <b>${money(p.beans)}/t</b></span>
+    <span>Lambs <b>${money(p.lamb)}/head</b></span><span>Calves <b>${money(p.calf)}/head</b></span>
     <span>Fertiliser ${index(p.fertiliserIndex)}</span><span>Fuel ${index(p.fuelIndex)}</span></div>`;
 }
 
@@ -317,7 +376,10 @@ function showEnd(): void {
 
 function bankruptHint(s: FarmState): string {
   if (s.taxYearsLeft > 0) return 'Inheritance tax instalments on top of thin margins were too much.';
-  if (s.fields.every((f) => !f.owned || (f.crop !== 'wildflowerMargin' && f.crop !== 'solar')))
+  const diversified =
+    s.stock.ewes + s.stock.cows > 0 ||
+    s.fields.some((f) => f.owned && (f.crop === 'wildflowerMargin' || f.crop === 'solar'));
+  if (!diversified)
     return 'Without the old payments, cropping alone did not cover the bills. Diversifying or schemes might have.';
   return 'A run of bad seasons emptied the bank.';
 }
@@ -386,6 +448,17 @@ function mapPoint(event: MouseEvent): [number, number] {
   ];
 }
 
+/** Ploughing up grazed grass leaves the stock short: check first. */
+function ploughingOk(fieldId: string, crop: Crop): boolean {
+  const field = ui.state.fields.find((f) => f.id === fieldId);
+  if (field?.crop !== 'grassLey' || !field.drilled || crop === 'grassLey') return true;
+  const spare = grazingHa(ui.state) - field.hectares - grazingNeedHa(ui.state);
+  return (
+    spare >= 0 ||
+    confirm('Ploughing this ley leaves your stock short of grass, so you will buy in feed. Plough it?')
+  );
+}
+
 canvas.addEventListener('click', (event) => {
   ui.selected = fieldAt(mapPoint(event));
   sounds.click();
@@ -403,12 +476,18 @@ canvas.addEventListener('mousemove', (event) => {
 
 document.addEventListener('click', (event) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>(
-    '[data-plant],[data-forward],[data-borrow],[data-repay],[data-shop],[data-succession],[data-solar],[data-sell],[data-select]',
+    '[data-plant],[data-forward],[data-borrow],[data-repay],[data-shop],[data-succession],[data-solar],[data-sell],[data-select],[data-buy],[data-sellstock]',
   );
   if (!target) return;
   const d = target.dataset;
-  if (d.plant && ui.selected)
+  if (d.plant && ui.selected) {
+    if (!ploughingOk(ui.selected, d.plant as Crop)) return;
     act({ kind: 'plant', fieldId: ui.selected, crop: d.plant as Crop }, sounds.plant);
+  } else if (d.buy) {
+    const kind = d.buy as Livestock;
+    act({ kind: 'buyStock', stock: kind, head: Number(d.head) }, kind === 'ewes' ? sounds.sheep : sounds.cow);
+  } else if (d.sellstock)
+    act({ kind: 'sellStock', stock: d.sellstock as Livestock, head: Number(d.head) }, sounds.coin);
   else if (d.forward !== undefined) act({ kind: 'forwardSell', share: Number(d.forward) });
   else if (d.borrow) act({ kind: 'borrow', amount: Number(d.borrow) }, sounds.coin);
   else if (d.repay) act({ kind: 'repay', amount: Number(d.repay) });

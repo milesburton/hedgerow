@@ -11,10 +11,10 @@ its limit.
 
 | Season | What happens |
 |---|---|
-| Autumn | Drill winter wheat, winter barley or oilseed rape. Delinked payments arrive. |
+| Autumn | Drill winter wheat, winter barley or oilseed rape. Delinked payments arrive. Calves are sold, and the breeding stock sales are on. |
 | Winter | Floods can hit the low fields by the brook. |
-| Spring | Drill spring barley, field beans or a wildflower margin on any field left empty. |
-| Summer | Harvest. Crops are sold at the market price, less any forward contract. |
+| Spring | Drill spring barley, field beans, a grass ley or a wildflower margin on any field left empty. Lambs are born. |
+| Summer | Harvest. Crops are sold at the market price, less any forward contract. Lambs are sold. |
 
 A field that is still empty when spring ends is left fallow for the year.
 
@@ -28,6 +28,12 @@ Click a field on the map to see:
 
 Brook Meadow and Hollow Bottom flood. Wheat straight after a cereal yields less, and a cereal after a
 break crop yields more (see [Crops, soil and yield](../../model/crops/)).
+
+## Livestock
+
+Sow a grass ley, wait for it to establish (it is drilled in spring), then buy ewes or suckler cows at
+the autumn sales. The livestock panel shows how much grass is established and how much the stock
+graze. You can only buy what the grass will carry, and sell at any time. See [Livestock](../../model/livestock/).
 
 ## The business panel
 

@@ -35,16 +35,17 @@ The phases, in order:
 2. sow;
 3. weather;
 4. harvest;
-5. payments;
-6. costs;
-7. succession;
-8. markets;
-9. advance.
+5. livestock: disease, sales of lambs and calves, upkeep and any feed shortfall;
+6. payments;
+7. costs;
+8. succession;
+9. markets;
+10. advance.
 
 Every random draw comes from the seed carried in the state. So the same seed and the same decisions
 always produce the same game. That is what makes share links and the tests work.
 
 ## Saving
 
-The page saves the state to `localStorage` (`hedgerow-save-v1`) after every action. If the state
+The page saves the state to `localStorage` (`hedgerow-save-v2`) after every action. Version 2 added livestock. If the state
 format changes, bump the key so old saves are dropped instead of misread.

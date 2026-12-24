@@ -13,6 +13,7 @@ description: How the game turns a crop choice into tonnes and soil health.
 | Spring barley | Spring | 5.8 | The fallback after a wet autumn |
 | Field beans | Spring | 3.9 | A break crop that fixes nitrogen and builds soil |
 | Wildflower margin | Spring | n/a | Pays the SFI rate per hectare; best for nature |
+| Grass ley | Spring | n/a | Grazing for sheep and cattle; stays down until ploughed (see [Livestock](../livestock/)) |
 | Fallow | n/a | n/a | Rests the soil and costs almost nothing |
 | Solar | n/a | n/a | Leased; rent after a lead time |
 
@@ -23,7 +24,8 @@ The expected yield for a field is the crop's base yield multiplied by three fact
 - **Soil**: 0.75 at soil 0, rising in a straight line to 1.25 at soil 100.
 - **Rotation**:
   - wheat straight after a cereal is ×0.85 (blackgrass and take-all);
-  - any cereal after a break crop is ×1.06.
+  - any cereal after a break crop is ×1.06;
+  - any cereal after a grass ley is ×1.12.
 - **The season's weather**: see [Real-world pressures](../pressures/).
 
 ## Soil health
@@ -32,7 +34,8 @@ Each field starts at about 52 out of 100. After every crop year it changes by th
 
 - wheat −2;
 - beans +4;
-- a margin +4.
+- a margin +4;
+- a grass ley +4.
 
 A cereal straight after a cereal loses another 2, and a flood takes 3. So soil runs down slowly under
 continuous wheat, and the yield falls with it.
@@ -41,7 +44,7 @@ continuous wheat, and the yield falls with it.
 
 The nature score is a weighted area:
 
-- margins count most, then fallow, then beans and rape;
+- margins count most, then grass leys, then fallow, then beans and rape;
 - solar and spring barley count a little;
 - winter cereals count nothing.
 

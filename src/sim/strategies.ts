@@ -1,5 +1,5 @@
-import { CROPS } from './config.ts';
-import { decide, endSeason, newGame } from './engine.ts';
+import { CROPS, LIVESTOCK, MONEY } from './config.ts';
+import { decide, endSeason, newGame, stockRoom } from './engine.ts';
 import type { Crop, Decision, FarmState, Field } from './types.ts';
 
 /** A scripted player, used by the tests and the balance report. */
@@ -21,6 +21,24 @@ export function playSeasons(strategy: Strategy, seed: number, seasons: number): 
   while (state.status === 'playing' && state.turn < seasons) state = endSeason(apply(state, strategy(state)));
   return state;
 }
+
+const GRASS_FIELDS = new Set(['brook', 'hollow', 'backlane']);
+
+/** Rotation on the arable land, grass leys on the low fields and Back Lane, and a sheep flock to graze them. */
+export const mixed: Strategy = (state) => {
+  const crops = plantAll(state, (f) => {
+    if (GRASS_FIELDS.has(f.id)) return 'grassLey';
+    const last = f.history[0];
+    if (last === undefined || !CROPS[last].cereal) return 'winterWheat';
+    return 'fieldBeans';
+  });
+  const room = state.season === 'autumn' ? stockRoom(state, 'ewes') : 0;
+  if (room === 0) return crops;
+  const cost = room * LIVESTOCK.ewes.buyPrice;
+  const loan = Math.min(MONEY.loanLimit - state.loan, Math.ceil(cost / 25_000) * 25_000);
+  const finance: Decision[] = loan > 0 ? [{ kind: 'borrow', amount: loan }] : [];
+  return [...crops, ...finance, { kind: 'buyStock', stock: 'ewes', head: room }];
+};
 
 /** The farm shown by `#demo`: the adapt strategy on a fixed seed, in its second summer. */
 export const DEMO = { seed: 2024, seasons: 7 } as const;

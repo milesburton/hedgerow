@@ -1,6 +1,7 @@
 import './style.css';
 import {
   CROPS,
+  DAIRY,
   FARM_SHOP,
   GRAZING,
   LIVESTOCK,
@@ -8,19 +9,22 @@ import {
   PLANTABLE,
   SCHEMES,
   START,
-  STOCK_BUYING_SEASON,
   SUCCESSION,
 } from './sim/config.ts';
 import {
   averageSoil,
   biodiversity,
   canPlant,
+  dairyCostPerCow,
+  dairyReady,
   decide,
   endSeason,
   expectedYield,
   grazingHa,
   grazingNeedHa,
   inheritanceTax,
+  loanLimit,
+  milkPrice,
   netWorth,
   newGame,
   seasonLabel,
@@ -28,11 +32,20 @@ import {
   variableCostPerHa,
 } from './sim/engine.ts';
 import { demoFarm } from './sim/strategies.ts';
-import type { Crop, Decision, FarmState, Field, Livestock, NewsItem } from './sim/types.ts';
+import type {
+  Crop,
+  DairyBuild,
+  Decision,
+  FarmState,
+  Field,
+  Livestock,
+  MilkContract,
+  NewsItem,
+} from './sim/types.ts';
 import { drawFarm, fieldAt, MAP_HEIGHT, MAP_WIDTH } from './view/map.ts';
 import { setMuted, sounds } from './view/sound.ts';
 
-const SAVE_KEY = 'hedgerow-save-v2';
+const SAVE_KEY = 'hedgerow-save-v3';
 const money = (n: number): string => `${n < 0 ? '−' : ''}£${Math.abs(Math.round(n)).toLocaleString('en-GB')}`;
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
@@ -233,25 +246,57 @@ function planSummary(): string {
   return `<ul class="plan">${rows}</ul>`;
 }
 
+/** Why the engine would refuse a decision now, or '' if it would allow it. */
+function refusal(decision: Decision): string {
+  const result = decide(ui.state, decision);
+  return result.ok ? '' : result.reason;
+}
+
+const disabledWhen = (why: string): string => (why ? `disabled title="${esc(why)}"` : '');
+
+function buyButtons(kind: Livestock): string {
+  const s = ui.state;
+  const spec = LIVESTOCK[kind];
+  const space = kind === 'dairy' ? DAIRY.capacity - s.stock.dairy : Number.POSITIVE_INFINITY;
+  const buying = Math.min(spec.batch, stockRoom(s, kind), space) || spec.batch;
+  const why = refusal({ kind: 'buyStock', stock: kind, head: buying });
+  const selling = Math.min(spec.batch, s.stock[kind]) || spec.batch;
+  return `<div class="seg"><button data-buy="${kind}" data-head="${buying}" ${disabledWhen(why)}>+${buying}</button><button data-sellstock="${kind}" data-head="${selling}" ${s.stock[kind] === 0 ? 'disabled' : ''}>−${selling}</button></div>`;
+}
+
 function stockRow(kind: Livestock): string {
   const s = ui.state;
   const spec = LIVESTOCK[kind];
-  const room = stockRoom(s, kind);
-  const buying = Math.min(spec.batch, room) || spec.batch;
-  const why =
-    s.season !== STOCK_BUYING_SEASON
-      ? 'Breeding stock are bought at the autumn sales.'
-      : kind === 'cows' && s.turn < s.tbUntil
-        ? 'TB restrictions: no cattle can come onto the farm.'
-        : room === 0
-          ? grazingHa(s) > 0
-            ? 'The grass is fully stocked: sow another ley, or sell some stock.'
-            : 'No spare grass: sow a grass ley first.'
-          : '';
-  const selling = Math.min(spec.batch, s.stock[kind]) || spec.batch;
   const product = s.prices[spec.product];
   return `<div class="action"><div><b>${spec.label}: ${s.stock[kind]}</b><small>${spec.young[0]?.toUpperCase()}${spec.young.slice(1)} sold in ${spec.saleSeason} at about ${money(product)} each. Buy at ${money(spec.buyPrice)}, sell at ${money(spec.sellPrice)}.</small></div>
-    <div class="seg"><button data-buy="${kind}" data-head="${buying}" ${why ? `disabled title="${esc(why)}"` : ''}>+${buying}</button><button data-sellstock="${kind}" data-head="${selling}" ${s.stock[kind] === 0 ? 'disabled' : ''}>−${selling}</button></div></div>`;
+    ${buyButtons(kind)}</div>`;
+}
+
+function dairyRows(): string {
+  const s = ui.state;
+  const unit = s.dairyUnit;
+  if (unit === null) {
+    const build = (b: DairyBuild) =>
+      `<button data-dairy="${b}">${DAIRY.builds[b].label} ${money(DAIRY.builds[b].cost)}</button>`;
+    return `<div class="action"><div><b>Dairy</b><small>Convert the buildings to a parlour, housing and slurry store for ${DAIRY.capacity} cows, ready in ${DAIRY.leadSeasons} seasons. The bank lends ${money(DAIRY.capitalLoan)} more for it. A basic conversion skimps on slurry storage and risks enforcement.</small></div>
+      <div class="seg stack">${build('full')}${build('basic')}</div></div>`;
+  }
+  if (!dairyReady(s)) {
+    const left = unit.readyFrom - s.turn;
+    return `<div class="action"><div><b>Dairy unit</b><small>${DAIRY.builds[unit.build].label} under way: ready in ${left} season${left === 1 ? '' : 's'}.</small></div></div>`;
+  }
+  const contract = (c: MilkContract, label: string) =>
+    `<button data-contract="${c}" class="${s.milkContract === c ? 'chosen' : ''}" ${disabledWhen(s.milkContract === c ? '' : refusal({ kind: 'milkContract', contract: c }))}>${label}</button>`;
+  const litres = (s.stock.dairy * DAIRY.litresPerYear) / 4;
+  return `<div class="action"><div><b>Dairy cows: ${s.stock.dairy} of ${DAIRY.capacity}</b><small>${
+    s.stock.dairy > 0
+      ? `${Math.round(litres).toLocaleString('en-GB')} litres a season at ${(milkPrice(s) * 100).toFixed(1)}p. `
+      : ''
+  }Costs about ${money(dairyCostPerCow(s))} a cow a year. Buy at ${money(LIVESTOCK.dairy.buyPrice)}, sell at ${money(LIVESTOCK.dairy.sellPrice)}.${
+    unit.build === 'basic' ? ' Basic slurry store.' : ''
+  }</small></div>${buyButtons('dairy')}</div>
+    <div class="action"><div><b>Milk contract</b><small>Standard follows the market. Aligned pays on feed costs, for higher standards (${money(DAIRY.aligned.extraCostPerCow)} a cow a year). Changes at the autumn review.</small></div>
+      <div class="seg">${contract('standard', 'Standard')}${contract('aligned', 'Aligned')}</div></div>`;
 }
 
 function renderStock(): void {
@@ -263,9 +308,10 @@ function renderStock(): void {
     <h2>Livestock</h2>
     ${stockRow('ewes')}
     ${stockRow('cows')}
+    ${dairyRows()}
     <p class="hint small ${short ? 'bad' : ''}">${
       grass === 0 && need === 0
-        ? 'Sow a grass ley on a field to graze sheep or cattle. Stock are bought at the autumn sales.'
+        ? 'Sow a grass ley on a field to graze sheep or cattle. Breeding stock are bought at the autumn sales.'
         : `Grass: ${grass} ha established, ${need.toFixed(1)} ha grazed.${
             short ? ` Short of grass: buying in feed at ${money(GRAZING.shortfallPerHa)}/ha a season.` : ''
           }`
@@ -284,7 +330,7 @@ function renderFarm(): void {
   $('#farm').innerHTML = `
     <h2>The business</h2>
     <div class="action"><div><b>Sell forward</b><small>Fix today’s price for part of the coming harvest.</small></div><div class="seg">${forward}</div></div>
-    <div class="action"><div><b>Bank loan</b><small>${money(s.loan)} of ${money(MONEY.loanLimit)} at ${(MONEY.loanRate * 100).toFixed(1)}%. Overdraft costs ${(MONEY.overdraftRate * 100).toFixed(1)}%.</small></div>
+    <div class="action"><div><b>Bank loan</b><small>${money(s.loan)} of ${money(loanLimit(s))} at ${(MONEY.loanRate * 100).toFixed(1)}%. Overdraft costs ${(MONEY.overdraftRate * 100).toFixed(1)}%.</small></div>
       <div class="seg"><button data-borrow="25000">+£25k</button><button data-repay="25000">−£25k</button></div></div>
     <div class="action"><div><b>Farm shop</b><small>${s.farmShop ? 'Open. Busiest at Christmas.' : `Costs ${money(FARM_SHOP.setupCost)} to set up.`}</small></div>
       <button data-shop ${s.farmShop ? 'disabled' : ''}>${s.farmShop ? 'Open' : 'Open shop'}</button></div>
@@ -306,6 +352,7 @@ function renderPrices(): void {
     <span>Wheat <b>${money(p.wheat)}/t</b></span><span>Barley <b>${money(p.barley)}/t</b></span>
     <span>Rape <b>${money(p.rape)}/t</b></span><span>Beans <b>${money(p.beans)}/t</b></span>
     <span>Lambs <b>${money(p.lamb)}/head</b></span><span>Calves <b>${money(p.calf)}/head</b></span>
+    <span>Milk <b>${(p.milk * 100).toFixed(1)}p/litre</b></span><span></span>
     <span>Fertiliser ${index(p.fertiliserIndex)}</span><span>Fuel ${index(p.fuelIndex)}</span></div>`;
 }
 
@@ -377,7 +424,7 @@ function showEnd(): void {
 function bankruptHint(s: FarmState): string {
   if (s.taxYearsLeft > 0) return 'Inheritance tax instalments on top of thin margins were too much.';
   const diversified =
-    s.stock.ewes + s.stock.cows > 0 ||
+    s.stock.ewes + s.stock.cows + s.stock.dairy > 0 ||
     s.fields.some((f) => f.owned && (f.crop === 'wildflowerMargin' || f.crop === 'solar'));
   if (!diversified)
     return 'Without the old payments, cropping alone did not cover the bills. Diversifying or schemes might have.';
@@ -476,7 +523,7 @@ canvas.addEventListener('mousemove', (event) => {
 
 document.addEventListener('click', (event) => {
   const target = (event.target as HTMLElement).closest<HTMLElement>(
-    '[data-plant],[data-forward],[data-borrow],[data-repay],[data-shop],[data-succession],[data-solar],[data-sell],[data-select],[data-buy],[data-sellstock]',
+    '[data-plant],[data-forward],[data-borrow],[data-repay],[data-shop],[data-succession],[data-solar],[data-sell],[data-select],[data-buy],[data-sellstock],[data-dairy],[data-contract]',
   );
   if (!target) return;
   const d = target.dataset;
@@ -486,6 +533,16 @@ document.addEventListener('click', (event) => {
   } else if (d.buy) {
     const kind = d.buy as Livestock;
     act({ kind: 'buyStock', stock: kind, head: Number(d.head) }, kind === 'ewes' ? sounds.sheep : sounds.cow);
+  } else if (d.dairy) {
+    const build = d.dairy as DairyBuild;
+    if (
+      confirm(
+        `Convert the buildings for dairy (${DAIRY.builds[build].label}, ${money(DAIRY.builds[build].cost)})? It cannot be undone.`,
+      )
+    )
+      act({ kind: 'buildDairy', build });
+  } else if (d.contract) {
+    act({ kind: 'milkContract', contract: d.contract as MilkContract });
   } else if (d.sellstock)
     act({ kind: 'sellStock', stock: d.sellstock as Livestock, head: Number(d.head) }, sounds.coin);
   else if (d.forward !== undefined) act({ kind: 'forwardSell', share: Number(d.forward) });

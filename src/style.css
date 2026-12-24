@@ -273,6 +273,10 @@ header button {
   white-space: nowrap;
 }
 
+.seg.stack {
+  flex-direction: column;
+}
+
 .prices {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -13,7 +13,11 @@ export type Crop =
 
 export type Commodity = 'wheat' | 'barley' | 'rape' | 'beans';
 
-export type Livestock = 'ewes' | 'cows';
+export type Livestock = 'ewes' | 'cows' | 'dairy';
+
+export type DairyBuild = 'full' | 'basic';
+
+export type MilkContract = 'standard' | 'aligned';
 
 /** What the stock produce for sale, priced per head. */
 export type StockProduct = 'lamb' | 'calf';
@@ -47,6 +51,8 @@ export interface Prices {
   /** Pounds per head. */
   readonly lamb: number;
   readonly calf: number;
+  /** Pounds per litre of milk on a standard contract. */
+  readonly milk: number;
   /** 1 = normal cost of fertiliser. */
   readonly fertiliserIndex: number;
   /** 1 = normal cost of fuel and energy. */
@@ -97,6 +103,9 @@ export interface FarmState {
   readonly bred: Readonly<Record<Livestock, number>>;
   /** Turn until which a TB breakdown stops the farm buying cattle. */
   readonly tbUntil: number;
+  /** The converted dairy buildings, once committed to; cows can come in from `readyFrom`. */
+  readonly dairyUnit: { readonly build: DairyBuild; readonly readyFrom: number } | null;
+  readonly milkContract: MilkContract;
   readonly prices: Prices;
   /** Share of the coming harvest sold ahead at a fixed price, 0 to 1. */
   readonly forwardShare: number;
@@ -122,6 +131,8 @@ export type Decision =
   | { readonly kind: 'sellField'; readonly fieldId: string }
   | { readonly kind: 'buyStock'; readonly stock: Livestock; readonly head: number }
   | { readonly kind: 'sellStock'; readonly stock: Livestock; readonly head: number }
+  | { readonly kind: 'buildDairy'; readonly build: DairyBuild }
+  | { readonly kind: 'milkContract'; readonly contract: MilkContract }
   | { readonly kind: 'openFarmShop' }
   | { readonly kind: 'planSuccession' };
 

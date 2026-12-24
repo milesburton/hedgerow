@@ -26,6 +26,7 @@ export default defineConfig({
             { label: 'Real-world pressures', slug: 'model/pressures' },
             { label: 'Crops, soil and yield', slug: 'model/crops' },
             { label: 'Livestock', slug: 'model/livestock' },
+            { label: 'Dairy', slug: 'model/dairy' },
             { label: 'Money', slug: 'model/money' },
             { label: 'Inheritance tax', slug: 'model/inheritance' },
           ],

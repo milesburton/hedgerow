@@ -67,6 +67,21 @@ their lamb, which worries UK sheep farmers. In the game a lamb slump takes 15% o
 Beef went the other way: shrinking UK and EU suckler herds pushed beef and store cattle prices to
 records in 2025, which the game models as an occasional beef rally.
 
+## Dairy
+
+**Milk prices.** Dairy farmers are paid by the litre, and the price moves with supply. Milk prices
+hit records in late 2022, when feed, fertiliser and energy costs soared, then fell back. Processors
+cut prices sharply in late 2025, as supply outran demand at home and abroad. In the game, milk price
+cuts and rises come and go on top of a seasonal drift.
+
+**Milk contracts.** The Fair Dealing Obligations (Milk) Regulations came into force in July 2025.
+Milk buyers must give written contracts that say how the price is worked out and when it can change.
+The game reports this in summer 2025 and offers two contracts (see [Dairy](../dairy/)).
+
+**Slurry.** England's Farming Rules for Water limit when slurry can be spread, so a dairy needs a
+store that holds the winter's slurry. The Environment Agency has stepped up farm inspections. In the
+game a basic conversion with too little storage risks a fine and a forced upgrade.
+
 ## Markets
 
 UK grain prices follow world markets. A big world harvest pushes them down; poor harvests abroad lift

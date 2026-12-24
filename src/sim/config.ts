@@ -1,4 +1,4 @@
-import type { Commodity, Crop, Livestock, Season, StockProduct } from './types.ts';
+import type { Commodity, Crop, DairyBuild, Livestock, Season, StockProduct } from './types.ts';
 
 /**
  * Every number the simulation uses lives here, so the game can be retuned without touching the engine.
@@ -254,6 +254,9 @@ export const MARKET = {
   /** Pounds per head: a finished lamb, a weaned suckled calf. */
   stockBase: { lamb: 135, calf: 1_250 } as Readonly<Record<StockProduct, number>>,
   stockVolatility: 0.07,
+  /** Pounds per litre, standard contract. */
+  milkBase: 0.4,
+  milkVolatility: 0.05,
   /** Standard deviation of the seasonal price move. */
   volatility: 0.06,
   /** Pull back towards the base price each season, 0 to 1. */
@@ -398,6 +401,21 @@ export const SHOCKS: readonly MarketShock[] = [
     body: 'Fewer cattle across Britain and Europe lift the price of store calves.',
     context: 'Shrinking UK and EU suckler herds pushed beef and store cattle prices to records in 2025.',
   },
+  {
+    id: 'milkSlump',
+    chance: 0.08,
+    title: 'Milk price cut',
+    body: 'Processors cut what they pay for milk as supply runs ahead of demand.',
+    context:
+      'Processors cut milk prices sharply in late 2025, as milk supply outran demand at home and abroad.',
+  },
+  {
+    id: 'milkRally',
+    chance: 0.05,
+    title: 'Milk price rises',
+    body: 'Tight supply lifts the milk price.',
+    context: 'Milk prices hit records in late 2022, when feed, fertiliser and energy costs soared.',
+  },
 ];
 
 export interface LivestockSpec {
@@ -421,6 +439,8 @@ export interface LivestockSpec {
   readonly droughtFeed: number;
   /** Cattle are housed in winter; sheep stay out. */
   readonly housedInWinter: boolean;
+  /** Dairy cows can be bought in any season; breeding stock only at the autumn sales. */
+  readonly buyAnySeason: boolean;
 }
 
 export const LIVESTOCK: Readonly<Record<Livestock, LivestockSpec>> = {
@@ -438,6 +458,7 @@ export const LIVESTOCK: Readonly<Record<Livestock, LivestockSpec>> = {
     batch: 50,
     droughtFeed: 12,
     housedInWinter: false,
+    buyAnySeason: false,
   },
   cows: {
     label: 'Suckler cows',
@@ -453,6 +474,24 @@ export const LIVESTOCK: Readonly<Record<Livestock, LivestockSpec>> = {
     batch: 10,
     droughtFeed: 90,
     housedInWinter: true,
+    buyAnySeason: false,
+  },
+  dairy: {
+    label: 'Dairy cows',
+    unit: 'cow',
+    young: 'calves',
+    product: 'calf',
+    perHa: 2,
+    buyPrice: 2_000,
+    sellPrice: 1_300,
+    /** Dairy costs are charged with the milk, in DAIRY. */
+    costPerYear: 0,
+    offspring: 0,
+    saleSeason: 'autumn',
+    batch: 20,
+    droughtFeed: 150,
+    housedInWinter: true,
+    buyAnySeason: true,
   },
 };
 
@@ -479,7 +518,7 @@ export const LIVESTOCK_EVENTS: readonly LivestockEvent[] = [
     id: 'bluetongue',
     season: 'summer',
     chance: 0.18,
-    affects: ['ewes', 'cows'],
+    affects: ['ewes', 'cows', 'dairy'],
     title: 'Bluetongue on the farm',
     body: 'Midges have spread bluetongue. A few animals died, and movement rules cut what buyers will pay this year.',
     context:
@@ -489,7 +528,7 @@ export const LIVESTOCK_EVENTS: readonly LivestockEvent[] = [
     id: 'tb',
     season: 'autumn',
     chance: 0.12,
-    affects: ['cows'],
+    affects: ['cows', 'dairy'],
     title: 'TB breakdown in the herd',
     body: 'Reactors at the TB test are taken for slaughter with partial compensation. Calves can only go to approved finishing units, at a discount, and no cattle can be bought for a year.',
     context:
@@ -498,7 +537,7 @@ export const LIVESTOCK_EVENTS: readonly LivestockEvent[] = [
 ];
 
 export const LIVESTOCK_EFFECT = {
-  bluetongueLoss: { ewes: 0.03, cows: 0.01 } as Readonly<Record<Livestock, number>>,
+  bluetongueLoss: { ewes: 0.03, cows: 0.01, dairy: 0.01 } as Readonly<Record<Livestock, number>>,
   bluetonguePrice: 0.85,
   tbLoss: 0.06,
   /** Compensation as a share of what the cow would have sold for. */
@@ -515,6 +554,51 @@ export const SHOCK_EFFECT = {
   grainRally: 1.12,
   lambSlump: 0.85,
   beefRally: 1.12,
+  milkSlump: 0.85,
+  milkRally: 1.12,
+} as const;
+
+export interface DairyBuildSpec {
+  readonly label: string;
+  readonly cost: number;
+  /** Chance each winter, with cows in, of Environment Agency enforcement over slurry storage. */
+  readonly slurryRisk: number;
+}
+
+export const DAIRY = {
+  builds: {
+    full: { label: 'Full conversion', cost: 150_000, slurryRisk: 0 },
+    basic: { label: 'Basic conversion', cost: 100_000, slurryRisk: 0.25 },
+  } as Readonly<Record<DairyBuild, DairyBuildSpec>>,
+  /** Cows the converted buildings hold. */
+  capacity: 120,
+  /** Seasons of building work before cows can come in. */
+  leadSeasons: 2,
+  /** Maintenance and depreciation of the parlour and housing, pounds a year. */
+  upkeepPerYear: 12_000,
+  litresPerYear: 8_500,
+  /** Vet, breeding, bedding, silage, parlour power, labour and replacements, pounds per cow per year. */
+  costPerCowYear: 2_600,
+  /** Concentrate feed per cow per year, priced at the barley price. */
+  concentrateTonnes: 2.2,
+  /** Beef-cross calves and cull cows sold, pounds per cow per year. */
+  calfAndCullPerCowYear: 150,
+  /** Aligned contract: a price that tracks feed costs, for higher standards. */
+  aligned: { base: 0.405, extraCostPerCow: 60 },
+  /** Extra the bank lends, secured on the land, once the farm commits to a dairy conversion. */
+  capitalLoan: 300_000,
+  /** Fine, plus the cost of finishing the slurry store, when enforcement comes. */
+  slurryFine: 10_000,
+  slurryUpgrade: 60_000,
+  /** Share of arable fertiliser replaced by slurry with a full herd. */
+  fertiliserSaving: 0.2,
+} as const;
+
+export const SLURRY_EVENT = {
+  title: 'Environment Agency inspection',
+  body: 'The slurry store is too small for the winter. An enforcement notice means a fine and building the full store now.',
+  context:
+    'England’s Farming Rules for Water limit when slurry can be spread, so stores must hold the winter’s slurry, and the Environment Agency has stepped up farm inspections.',
 } as const;
 
 export interface TimelineEvent {
@@ -546,6 +630,12 @@ export const TIMELINE: readonly TimelineEvent[] = [
     body: 'The Sustainable Farming Incentive has stopped taking new applications. Existing margins carry on, but no new ones can start.',
     context: 'Defra closed SFI to new applications in March 2025 when its budget was used up.',
     effect: 'closeSfi',
+  },
+  {
+    turn: 3,
+    title: 'Fair dealing rules for milk contracts',
+    body: 'Milk buyers must now give written contracts that say how the price is worked out and when it can change.',
+    context: 'The Fair Dealing Obligations (Milk) Regulations came into force in July 2025.',
   },
   {
     turn: 6,

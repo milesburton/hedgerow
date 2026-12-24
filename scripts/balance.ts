@@ -1,8 +1,8 @@
 import { averageSoil, biodiversity, netWorth } from '../src/sim/engine.ts';
-import { adapt, carryOn, mixed, play, rotation, type Strategy } from '../src/sim/strategies.ts';
+import { adapt, carryOn, dairy, mixed, play, rotation, type Strategy } from '../src/sim/strategies.ts';
 
 const SEEDS = 500;
-const strategies: Record<string, Strategy> = { carryOn, rotation, mixed, adapt };
+const strategies: Record<string, Strategy> = { carryOn, rotation, mixed, dairy, adapt };
 
 const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);

@@ -24,6 +24,9 @@ export const PALETTE = {
   leyWinter: '#8ea768',
   fleece: '#f4f1e8',
   hide: '#5a3b2a',
+  holstein: '#f7f5ef',
+  slurry: '#5b4a32',
+  parlour: '#c9c4b2',
   solar: '#3b4a6b',
   sold: '#d9d2bd',
   select: '#b8462e',
@@ -163,7 +166,7 @@ function river(ctx: CanvasRenderingContext2D, flooded: boolean): void {
   ctx.restore();
 }
 
-function farmyard(ctx: CanvasRenderingContext2D): void {
+function farmyard(ctx: CanvasRenderingContext2D, state: FarmState): void {
   ctx.save();
   ctx.fillStyle = '#d6c7a3';
   ctx.strokeStyle = PALETTE.ink;
@@ -178,6 +181,20 @@ function farmyard(ctx: CanvasRenderingContext2D): void {
   building(440, 322, 44, 34, '#b4563c');
   building(498, 322, 46, 60, '#8a8a80');
   building(440, 370, 44, 58, '#8a8a80');
+  const unit = state.dairyUnit;
+  if (unit !== null) {
+    const building = state.turn < unit.readyFrom;
+    if (building) ctx.setLineDash([4, 3]);
+    ctx.fillStyle = building ? 'rgba(201, 196, 178, 0.45)' : PALETTE.parlour;
+    ctx.fillRect(496, 392, 50, 20);
+    ctx.strokeRect(496, 392, 50, 20);
+    ctx.fillStyle = building ? 'rgba(91, 74, 50, 0.35)' : PALETTE.slurry;
+    ctx.beginPath();
+    ctx.ellipse(521, 427, unit.build === 'full' ? 22 : 15, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   ctx.fillStyle = PALETTE.ink;
   ctx.font = 'italic 13px Georgia, serif';
   ctx.textAlign = 'center';
@@ -230,6 +247,22 @@ function sheep(ctx: CanvasRenderingContext2D, [x, y]: Point): void {
   ctx.fill();
 }
 
+function holstein(ctx: CanvasRenderingContext2D, [x, y]: Point): void {
+  ctx.fillStyle = PALETTE.holstein;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 9.5, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.ink;
+  ctx.beginPath();
+  ctx.ellipse(x - 3, y - 1, 3.5, 2.5, 0.4, 0, Math.PI * 2);
+  ctx.ellipse(x + 4, y + 1.5, 2.5, 2, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x + 10, y - 2, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function cow(ctx: CanvasRenderingContext2D, [x, y]: Point, i: number): void {
   ctx.fillStyle = i % 3 === 0 ? PALETTE.ink : PALETTE.hide;
   ctx.beginPath();
@@ -241,7 +274,7 @@ function cow(ctx: CanvasRenderingContext2D, [x, y]: Point, i: number): void {
   ctx.fill();
 }
 
-/** Stock spread over the established leys in proportion to area: one sheep drawn per 8 ewes, one cow per 2. */
+/** Stock spread over the established leys in proportion to area: a sheep per 8 ewes, a suckler cow per 2, a dairy cow per 3. */
 function animals(ctx: CanvasRenderingContext2D, state: FarmState): void {
   const leys = FARM_PLAN.flatMap((plan) => {
     const field = state.fields.find((f) => f.id === plan.id);
@@ -249,7 +282,10 @@ function animals(ctx: CanvasRenderingContext2D, state: FarmState): void {
   });
   const grass = leys.reduce((sum, l) => sum + l.field.hectares, 0);
   if (grass === 0) return;
-  const cowsOut = LIVESTOCK.cows.housedInWinter && state.season === 'winter' ? 0 : state.stock.cows;
+  const out = (kind: 'cows' | 'dairy') =>
+    LIVESTOCK[kind].housedInWinter && state.season === 'winter' ? 0 : state.stock[kind];
+  const cowsOut = out('cows');
+  const dairyOut = out('dairy');
   ctx.save();
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 0.8;
@@ -257,9 +293,11 @@ function animals(ctx: CanvasRenderingContext2D, state: FarmState): void {
     const share = field.hectares / grass;
     const ewes = Math.min(36, Math.ceil((state.stock.ewes * share) / 8));
     const cows = Math.min(24, Math.ceil((cowsOut * share) / 2));
-    const places = spots(plan.outline, ewes + cows, 7000 + n * 97);
+    const milkers = Math.min(24, Math.ceil((dairyOut * share) / 3));
+    const places = spots(plan.outline, ewes + cows + milkers, 7000 + n * 97);
     for (const [i, p] of places.slice(0, cows).entries()) cow(ctx, p, i);
-    for (const p of places.slice(cows)) sheep(ctx, p);
+    for (const p of places.slice(cows, cows + milkers)) holstein(ctx, p);
+    for (const p of places.slice(cows + milkers)) sheep(ctx, p);
   });
   ctx.restore();
 }
@@ -297,7 +335,7 @@ export function drawFarm(ctx: CanvasRenderingContext2D, state: FarmState, option
     ctx.lineWidth = 1.5;
     ctx.stroke();
   });
-  farmyard(ctx);
+  farmyard(ctx, state);
   animals(ctx, state);
   for (const plan of FARM_PLAN) {
     const field = state.fields.find((f) => f.id === plan.id);

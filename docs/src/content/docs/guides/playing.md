@@ -35,6 +35,13 @@ Sow a grass ley, wait for it to establish (it is drilled in spring), then buy ew
 the autumn sales. The livestock panel shows how much grass is established and how much the stock
 graze. You can only buy what the grass will carry, and sell at any time. See [Livestock](../../model/livestock/).
 
+## Dairy
+
+The livestock panel also offers a dairy conversion. It is ready two seasons after you commit; then
+you can buy dairy cows in any season, up to 120, as long as there is grass for them (2 a hectare).
+Milk is sold every season. Choose a standard or aligned milk contract at the autumn review. See
+[Dairy](../../model/dairy/).
+
 ## The business panel
 
 - **Forward sell** 0%, 25% or 50% of the next harvest at today's price. This protects you from a slump

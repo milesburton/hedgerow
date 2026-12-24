@@ -23,6 +23,7 @@ market shocks and the policy timeline. Change it there and nowhere else. Then:
    - `carryOn` (wheat everywhere) should usually go bankrupt;
    - `rotation` should sometimes;
    - `mixed` (rotation, leys and sheep bought with a loan) should do better than `rotation`;
+   - `dairy` (a financed conversion and 110 cows) should do better than `rotation`;
    - `adapt` (rotation, margins, solar, shop, succession) should almost never;
 3. update [Numbers and sources](../../reference/numbers/) if the figure has a source.
 

@@ -26,6 +26,11 @@ quotes or forecasts. They all live in `src/sim/config.ts`.
 | Ewe and cow costs | £90 and £600 a head a year | Within AHDB and Farm Business Survey ranges once replacements and labour are included |
 | Breeding stock | Ewes £210 / £150, cows £2,100 / £1,600 (buy / sell) | Breeding sale reports, 2025 |
 | Lambs and calves reared | 1.5 per ewe, 0.9 per cow | Typical lowland figures |
+| Milk price | 40p a litre (standard) | UK farmgate milk prices, 2024-25 (AHDB) |
+| Milk yield | 8,500 litres a cow a year | Around the UK average |
+| Dairy cow costs | £2,600 a year plus 2.2 t of concentrates | AHDB cost of production surveys, before overheads and finance |
+| Dairy cows | £2,000 to buy, £1,300 to sell | Dairy sale reports, 2025 |
+| Dairy conversion | £150k full, £100k basic, for 120 cows | A conversion of existing buildings; a new-build unit costs many times more |
 
 ## Event chances
 
@@ -41,6 +46,7 @@ Each season the weather for that season is rolled:
 | Wet harvest | 15% |
 | Bluetongue (with stock, summer) | 18% |
 | TB breakdown (with cattle, autumn) | 12% |
+| Slurry enforcement (basic conversion, winter) | 25% |
 
 Market shocks are rolled separately:
 
@@ -52,5 +58,7 @@ Market shocks are rolled separately:
 | Grain rally | 10% |
 | Lamb slump | 6% |
 | Beef rally | 8% |
+| Milk price cut | 8% |
+| Milk price rise | 5% |
 
 These are tuned for play, not measured.

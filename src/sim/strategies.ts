@@ -1,5 +1,5 @@
-import { CROPS, LIVESTOCK, MONEY } from './config.ts';
-import { decide, endSeason, newGame, stockRoom } from './engine.ts';
+import { CROPS, DAIRY, LIVESTOCK } from './config.ts';
+import { dairyReady, decide, endSeason, loanLimit, newGame, stockRoom } from './engine.ts';
 import type { Crop, Decision, FarmState, Field } from './types.ts';
 
 /** A scripted player, used by the tests and the balance report. */
@@ -35,9 +35,36 @@ export const mixed: Strategy = (state) => {
   const room = state.season === 'autumn' ? stockRoom(state, 'ewes') : 0;
   if (room === 0) return crops;
   const cost = room * LIVESTOCK.ewes.buyPrice;
-  const loan = Math.min(MONEY.loanLimit - state.loan, Math.ceil(cost / 25_000) * 25_000);
+  const loan = Math.min(loanLimit(state) - state.loan, Math.ceil(cost / 25_000) * 25_000);
   const finance: Decision[] = loan > 0 ? [{ kind: 'borrow', amount: loan }] : [];
   return [...crops, ...finance, { kind: 'buyStock', stock: 'ewes', head: room }];
+};
+
+/** Leys on the low fields and Back Lane for a dairy herd in the converted buildings, rotation elsewhere. */
+export const dairy: Strategy = (state) => {
+  const crops = plantAll(state, (f) => {
+    if (GRASS_FIELDS.has(f.id)) return 'grassLey';
+    const last = f.history[0];
+    if (last === undefined || !CROPS[last].cereal) return 'winterWheat';
+    return 'fieldBeans';
+  });
+  const build: Decision[] =
+    state.dairyUnit === null
+      ? [
+          { kind: 'borrow', amount: DAIRY.builds.full.cost },
+          { kind: 'buildDairy', build: 'full' },
+        ]
+      : [];
+  const room = dairyReady(state)
+    ? Math.min(stockRoom(state, 'dairy'), DAIRY.capacity - state.stock.dairy)
+    : 0;
+  if (room === 0) return [...build, ...crops];
+  const loan = Math.min(
+    loanLimit(state) - state.loan,
+    Math.ceil((room * LIVESTOCK.dairy.buyPrice) / 25_000) * 25_000,
+  );
+  const finance: Decision[] = loan > 0 ? [{ kind: 'borrow', amount: loan }] : [];
+  return [...build, ...crops, ...finance, { kind: 'buyStock', stock: 'dairy', head: room }];
 };
 
 /** The demo farm: adapt, with Back Lane down to grass and grazed by a flock bought with a loan. */

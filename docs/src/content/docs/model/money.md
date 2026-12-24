@@ -15,6 +15,8 @@ description: Income, costs, borrowing and bankruptcy.
 | Lambs | Each summer, from ewes on the farm the previous autumn |
 | Calves | Each autumn, from cows on the farm the previous autumn |
 | Selling breeding stock | Any time, at £150 a ewe or £1,600 a cow |
+| Milk | Every season, 8,500 litres a cow a year at the contract price |
+| Dairy calves and cull cows | About £150 a dairy cow a year |
 
 ## Costs
 
@@ -23,8 +25,9 @@ description: Income, costs, borrowing and bankruptcy.
 | Variable costs | Seed, fertiliser, sprays and field operations, per hectare, charged at drilling. Fertiliser follows the fertiliser index and operations follow the fuel index. |
 | Fixed costs | £450/ha a year for labour, machinery, repairs, insurance and admin. 30% of it follows the fuel index. |
 | Livestock | £90 a ewe and £600 a cow a year, plus bought-in feed if the grass runs short or in a drought |
+| Dairy | About £2,600 a cow a year plus concentrates at the barley price, and £12k a year for the unit |
 | Drawings | £28k a year for the family to live on |
-| Interest | 9.5% on the overdraft, 7.5% on the loan |
+| Interest | 9.5% on the overdraft, 7.5% on the loan (up to £250k, or £550k once you convert to dairy) |
 | Inheritance tax | A yearly instalment each summer, if the farm has passed on |
 
 ## Bankruptcy

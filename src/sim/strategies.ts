@@ -40,9 +40,19 @@ export const mixed: Strategy = (state) => {
   return [...crops, ...finance, { kind: 'buyStock', stock: 'ewes', head: room }];
 };
 
-/** The farm shown by `#demo`: the adapt strategy on a fixed seed, in its second summer. */
+/** The demo farm: adapt, with Back Lane down to grass and grazed by a flock bought with a loan. */
+const showcase: Strategy = (state) => {
+  const plans = adapt(state).map((d) =>
+    d.kind === 'plant' && d.fieldId === 'backlane' ? { ...d, crop: 'grassLey' as const } : d,
+  );
+  const room = state.season === 'autumn' ? stockRoom(state, 'ewes') : 0;
+  if (room === 0) return plans;
+  const loan = Math.ceil((room * LIVESTOCK.ewes.buyPrice) / 25_000) * 25_000;
+  return [...plans, { kind: 'borrow', amount: loan }, { kind: 'buyStock', stock: 'ewes', head: room }];
+};
+
 export const DEMO = { seed: 2024, seasons: 7 } as const;
-export const demoFarm = (): FarmState => playSeasons(adapt, DEMO.seed, DEMO.seasons);
+export const demoFarm = (): FarmState => playSeasons(showcase, DEMO.seed, DEMO.seasons);
 
 const plantAll = (state: FarmState, choose: (f: Field) => Crop): Decision[] =>
   state.season === 'autumn'

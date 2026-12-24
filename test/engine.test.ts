@@ -230,7 +230,7 @@ describe('wildflower margins', () => {
 });
 
 describe('the demo farm', () => {
-  it('is the same every time, in summer, still farming, with crops and margins in the ground', () => {
+  it('is the same every time, in summer, still farming, with crops, margins, solar and sheep on a ley', () => {
     const demo = demoFarm();
     expect(demo).toEqual(demoFarm());
     expect(demo.turn).toBe(DEMO.seasons);
@@ -239,6 +239,8 @@ describe('the demo farm', () => {
     const crops = new Set(demo.fields.map((f) => f.crop));
     expect(crops.has('wildflowerMargin')).toBe(true);
     expect(crops.has('solar')).toBe(true);
+    expect(crops.has('grassLey')).toBe(true);
+    expect(demo.stock.ewes).toBeGreaterThan(0);
     expect([...crops].some((c) => c !== null && CROPS[c].commodity !== null)).toBe(true);
   });
 });

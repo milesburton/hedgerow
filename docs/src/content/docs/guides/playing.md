@@ -58,5 +58,6 @@ graze. You can only buy what the grass will carry, and sell at any time. See [Li
 
 Your game saves in the browser automatically.
 
-`#demo` opens a fixed example farm in its second summer, played by the `adapt` strategy. It
+`#demo` opens a fixed example farm in its second summer: the `adapt` strategy, with Back Lane down to
+grass and grazed by sheep. It
 never overwrites your saved game, and milesburton.com uses it for the project card.

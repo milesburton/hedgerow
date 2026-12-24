@@ -10,7 +10,8 @@ family farm in lowland England going from autumn 2024 to summer 2029, through:
 
 **Play:** https://milesburton.com/hedgerow/ · **Docs:** https://milesburton.com/hedgerow/docs/
 
-Choose crops field by field, manage rotation and soil, sell forward, borrow, join environmental
+Choose crops field by field, manage rotation and soil, graze sheep and suckler cattle on grass leys,
+sell forward, borrow, join environmental
 schemes, lease land for solar, open a farm shop and plan for succession. Each event names the real
 event it is based on. Figures are rounded and sourced; anything after 2026 is marked as an assumption.
 

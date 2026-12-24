@@ -20,6 +20,12 @@ quotes or forecasts. They all live in `src/sim/config.ts`.
 | Inheritance tax | £2.5m allowance, 20% above it, 10 years | GOV.UK: agricultural and business property relief reform |
 | Interest | 7.5% loan, 9.5% overdraft | Bank base rate plus typical agricultural margins |
 | Fertiliser spike | +60% index | Ammonium nitrate roughly tripled in 2022; the game's shock is milder and decays |
+| Stocking | 8 ewes or 1.6 suckler cows per ha of ley | Typical lowland grazing rates |
+| Lamb price | £135 a head | Finished lamb prices, 2024-25, which were close to records (AHDB) |
+| Weaned calf | £1,250 a head | Store cattle prices, 2025 (AHDB, auction reports) |
+| Ewe and cow costs | £90 and £600 a head a year | Within AHDB and Farm Business Survey ranges once replacements and labour are included |
+| Breeding stock | Ewes £210 / £150, cows £2,100 / £1,600 (buy / sell) | Breeding sale reports, 2025 |
+| Lambs and calves reared | 1.5 per ewe, 0.9 per cow | Typical lowland figures |
 
 ## Event chances
 
@@ -33,6 +39,8 @@ Each season the weather for that season is rolled:
 | Dry spring | 20% |
 | Drought | 15% |
 | Wet harvest | 15% |
+| Bluetongue (with stock, summer) | 18% |
+| TB breakdown (with cattle, autumn) | 12% |
 
 Market shocks are rolled separately:
 
@@ -42,5 +50,7 @@ Market shocks are rolled separately:
 | Fuel spike | 6% |
 | Grain slump | 10% |
 | Grain rally | 10% |
+| Lamb slump | 6% |
+| Beef rally | 8% |
 
 These are tuned for play, not measured.

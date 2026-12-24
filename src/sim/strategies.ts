@@ -1,5 +1,5 @@
-import { CROPS } from './config.ts';
-import { decide, endSeason, newGame } from './engine.ts';
+import { CROPS, LIVESTOCK, MONEY } from './config.ts';
+import { decide, endSeason, newGame, stockRoom } from './engine.ts';
 import type { Crop, Decision, FarmState, Field } from './types.ts';
 
 /** A scripted player, used by the tests and the balance report. */
@@ -22,9 +22,37 @@ export function playSeasons(strategy: Strategy, seed: number, seasons: number): 
   return state;
 }
 
-/** The farm shown by `#demo`: the adapt strategy on a fixed seed, in its second summer. */
+const GRASS_FIELDS = new Set(['brook', 'hollow', 'backlane']);
+
+/** Rotation on the arable land, grass leys on the low fields and Back Lane, and a sheep flock to graze them. */
+export const mixed: Strategy = (state) => {
+  const crops = plantAll(state, (f) => {
+    if (GRASS_FIELDS.has(f.id)) return 'grassLey';
+    const last = f.history[0];
+    if (last === undefined || !CROPS[last].cereal) return 'winterWheat';
+    return 'fieldBeans';
+  });
+  const room = state.season === 'autumn' ? stockRoom(state, 'ewes') : 0;
+  if (room === 0) return crops;
+  const cost = room * LIVESTOCK.ewes.buyPrice;
+  const loan = Math.min(MONEY.loanLimit - state.loan, Math.ceil(cost / 25_000) * 25_000);
+  const finance: Decision[] = loan > 0 ? [{ kind: 'borrow', amount: loan }] : [];
+  return [...crops, ...finance, { kind: 'buyStock', stock: 'ewes', head: room }];
+};
+
+/** The demo farm: adapt, with Back Lane down to grass and grazed by a flock bought with a loan. */
+const showcase: Strategy = (state) => {
+  const plans = adapt(state).map((d) =>
+    d.kind === 'plant' && d.fieldId === 'backlane' ? { ...d, crop: 'grassLey' as const } : d,
+  );
+  const room = state.season === 'autumn' ? stockRoom(state, 'ewes') : 0;
+  if (room === 0) return plans;
+  const loan = Math.ceil((room * LIVESTOCK.ewes.buyPrice) / 25_000) * 25_000;
+  return [...plans, { kind: 'borrow', amount: loan }, { kind: 'buyStock', stock: 'ewes', head: room }];
+};
+
 export const DEMO = { seed: 2024, seasons: 7 } as const;
-export const demoFarm = (): FarmState => playSeasons(adapt, DEMO.seed, DEMO.seasons);
+export const demoFarm = (): FarmState => playSeasons(showcase, DEMO.seed, DEMO.seasons);
 
 const plantAll = (state: FarmState, choose: (f: Field) => Crop): Decision[] =>
   state.season === 'autumn'

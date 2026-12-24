@@ -1,4 +1,4 @@
-import { CROPS } from '../sim/config.ts';
+import { CROPS, LIVESTOCK } from '../sim/config.ts';
 import { FARM_PLAN, type Point } from '../sim/farm.ts';
 import type { Crop, FarmState, Field, Season } from '../sim/types.ts';
 
@@ -20,6 +20,10 @@ export const PALETTE = {
   rapeFlower: '#e9d43a',
   beans: '#5f8a45',
   margin: '#c7a6c9',
+  ley: '#79a956',
+  leyWinter: '#8ea768',
+  fleece: '#f4f1e8',
+  hide: '#5a3b2a',
   solar: '#3b4a6b',
   sold: '#d9d2bd',
   select: '#b8462e',
@@ -33,6 +37,7 @@ export function fieldColour(field: Field, season: Season): string {
   if (crop === null || crop === 'fallow') return PALETTE.stubble;
   if (crop === 'solar') return PALETTE.solar;
   if (crop === 'wildflowerMargin') return field.drilled ? PALETTE.margin : PALETTE.stubble;
+  if (crop === 'grassLey' && field.drilled) return season === 'winter' ? PALETTE.leyWinter : PALETTE.ley;
   if (!field.drilled) return season === 'autumn' ? PALETTE.stubble : PALETTE.soil;
   const ripe: Record<string, string> = {
     winterWheat: PALETTE.wheat,
@@ -116,6 +121,19 @@ function texture(
       ctx.arc(x, y, 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (crop === 'grassLey' && field.drilled) {
+    ctx.strokeStyle = 'rgba(44, 70, 30, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 420; i++) {
+      const x = minX + hash(seed + i) * (maxX - minX);
+      const y = minY + hash(seed + i + 555) * (maxY - minY);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 2, y - 5);
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 2, y - 5);
+    }
+    ctx.stroke();
   } else if (field.owned) {
     const drilled = field.drilled && crop !== null && CROPS[crop].commodity !== null;
     ctx.strokeStyle = drilled ? 'rgba(44, 42, 36, 0.16)' : 'rgba(44, 42, 36, 0.1)';
@@ -179,6 +197,73 @@ function lane(ctx: CanvasRenderingContext2D): void {
   ctx.restore();
 }
 
+/** Spots for animals inside a field, clear of its hedge and its label, the same every frame. */
+function spots(outline: readonly Point[], count: number, seed: number): Point[] {
+  const xs = outline.map((p) => p[0]);
+  const ys = outline.map((p) => p[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const [cx, cy] = centroid(outline);
+  const found: Point[] = [];
+  for (let i = 0; i < count * 30 && found.length < count; i++) {
+    const p: Point = [
+      minX + hash(seed + i * 3) * (maxX - minX),
+      minY + hash(seed + i * 3 + 1) * (maxY - minY),
+    ];
+    const clear = [-14, 14].every(
+      (d) => pointInPolygon([p[0] + d, p[1]], outline) && pointInPolygon([p[0], p[1] + d], outline),
+    );
+    const offLabel = Math.abs(p[0] - cx) > 80 || Math.abs(p[1] - cy) > 30;
+    if (clear && offLabel) found.push(p);
+  }
+  return found;
+}
+
+function sheep(ctx: CanvasRenderingContext2D, [x, y]: Point): void {
+  ctx.fillStyle = PALETTE.fleece;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 6, 4.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.ink;
+  ctx.beginPath();
+  ctx.arc(x + 6.5, y - 1, 2.3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function cow(ctx: CanvasRenderingContext2D, [x, y]: Point, i: number): void {
+  ctx.fillStyle = i % 3 === 0 ? PALETTE.ink : PALETTE.hide;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 9.5, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x + 10, y - 2, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Stock spread over the established leys in proportion to area: one sheep drawn per 8 ewes, one cow per 2. */
+function animals(ctx: CanvasRenderingContext2D, state: FarmState): void {
+  const leys = FARM_PLAN.flatMap((plan) => {
+    const field = state.fields.find((f) => f.id === plan.id);
+    return field?.owned && field.crop === 'grassLey' && field.drilled ? [{ plan, field }] : [];
+  });
+  const grass = leys.reduce((sum, l) => sum + l.field.hectares, 0);
+  if (grass === 0) return;
+  const cowsOut = LIVESTOCK.cows.housedInWinter && state.season === 'winter' ? 0 : state.stock.cows;
+  ctx.save();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 0.8;
+  leys.forEach(({ plan, field }, n) => {
+    const share = field.hectares / grass;
+    const ewes = Math.min(36, Math.ceil((state.stock.ewes * share) / 8));
+    const cows = Math.min(24, Math.ceil((cowsOut * share) / 2));
+    const places = spots(plan.outline, ewes + cows, 7000 + n * 97);
+    for (const [i, p] of places.slice(0, cows).entries()) cow(ctx, p, i);
+    for (const p of places.slice(cows)) sheep(ctx, p);
+  });
+  ctx.restore();
+}
+
 export interface DrawOptions {
   readonly selected: string | null;
   readonly hover: string | null;
@@ -213,6 +298,7 @@ export function drawFarm(ctx: CanvasRenderingContext2D, state: FarmState, option
     ctx.stroke();
   });
   farmyard(ctx);
+  animals(ctx, state);
   for (const plan of FARM_PLAN) {
     const field = state.fields.find((f) => f.id === plan.id);
     if (!field) continue;

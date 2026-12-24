@@ -7,10 +7,16 @@ export type Crop =
   | 'springBarley'
   | 'fieldBeans'
   | 'wildflowerMargin'
+  | 'grassLey'
   | 'fallow'
   | 'solar';
 
 export type Commodity = 'wheat' | 'barley' | 'rape' | 'beans';
+
+export type Livestock = 'ewes' | 'cows';
+
+/** What the stock produce for sale, priced per head. */
+export type StockProduct = 'lamb' | 'calf';
 
 export interface Field {
   readonly id: string;
@@ -38,6 +44,9 @@ export interface Prices {
   readonly barley: number;
   readonly rape: number;
   readonly beans: number;
+  /** Pounds per head. */
+  readonly lamb: number;
+  readonly calf: number;
   /** 1 = normal cost of fertiliser. */
   readonly fertiliserIndex: number;
   /** 1 = normal cost of fuel and energy. */
@@ -82,6 +91,12 @@ export interface FarmState {
   readonly cash: number;
   readonly loan: number;
   readonly fields: readonly Field[];
+  /** Breeding stock, in head. */
+  readonly stock: Readonly<Record<Livestock, number>>;
+  /** Head that were on the farm at the last autumn tupping or bulling: this year's young come from them. */
+  readonly bred: Readonly<Record<Livestock, number>>;
+  /** Turn until which a TB breakdown stops the farm buying cattle. */
+  readonly tbUntil: number;
   readonly prices: Prices;
   /** Share of the coming harvest sold ahead at a fixed price, 0 to 1. */
   readonly forwardShare: number;
@@ -105,6 +120,8 @@ export type Decision =
   | { readonly kind: 'repay'; readonly amount: number }
   | { readonly kind: 'solarLease'; readonly fieldId: string }
   | { readonly kind: 'sellField'; readonly fieldId: string }
+  | { readonly kind: 'buyStock'; readonly stock: Livestock; readonly head: number }
+  | { readonly kind: 'sellStock'; readonly stock: Livestock; readonly head: number }
   | { readonly kind: 'openFarmShop' }
   | { readonly kind: 'planSuccession' };
 

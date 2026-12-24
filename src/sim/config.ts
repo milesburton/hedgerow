@@ -1,4 +1,4 @@
-import type { Commodity, Crop, Season } from './types.ts';
+import type { Commodity, Crop, Livestock, Season, StockProduct } from './types.ts';
 
 /**
  * Every number the simulation uses lives here, so the game can be retuned without touching the engine.
@@ -24,6 +24,8 @@ export interface CropSpec {
   readonly nature: number;
   readonly cereal: boolean;
   readonly breakCrop: boolean;
+  /** Stays in the ground from year to year until replaced. */
+  readonly perennial: boolean;
 }
 
 export const CROPS: Readonly<Record<Crop, CropSpec>> = {
@@ -41,6 +43,7 @@ export const CROPS: Readonly<Record<Crop, CropSpec>> = {
     nature: 0,
     cereal: true,
     breakCrop: false,
+    perennial: false,
   },
   winterBarley: {
     label: 'Winter barley',
@@ -56,6 +59,7 @@ export const CROPS: Readonly<Record<Crop, CropSpec>> = {
     nature: 0,
     cereal: true,
     breakCrop: false,
+    perennial: false,
   },
   oilseedRape: {
     label: 'Oilseed rape',
@@ -71,6 +75,7 @@ export const CROPS: Readonly<Record<Crop, CropSpec>> = {
     nature: 0.3,
     cereal: false,
     breakCrop: true,
+    perennial: false,
   },
   springBarley: {
     label: 'Spring barley',
@@ -86,6 +91,7 @@ export const CROPS: Readonly<Record<Crop, CropSpec>> = {
     nature: 0.2,
     cereal: true,
     breakCrop: false,
+    perennial: false,
   },
   fieldBeans: {
     label: 'Field beans',
@@ -101,6 +107,7 @@ export const CROPS: Readonly<Record<Crop, CropSpec>> = {
     nature: 0.5,
     cereal: false,
     breakCrop: true,
+    perennial: false,
   },
   wildflowerMargin: {
     label: 'Wildflower margin (SFI)',
@@ -116,6 +123,23 @@ export const CROPS: Readonly<Record<Crop, CropSpec>> = {
     nature: 3,
     cereal: false,
     breakCrop: true,
+    perennial: true,
+  },
+  grassLey: {
+    label: 'Grass ley (grazing)',
+    short: 'Ley',
+    sown: 'spring',
+    commodity: null,
+    yield: 0,
+    seed: 150,
+    fertiliser: 70,
+    sprays: 20,
+    operations: 70,
+    soil: 4,
+    nature: 1.2,
+    cereal: false,
+    breakCrop: true,
+    perennial: true,
   },
   fallow: {
     label: 'Fallow',
@@ -131,6 +155,7 @@ export const CROPS: Readonly<Record<Crop, CropSpec>> = {
     nature: 1,
     cereal: false,
     breakCrop: true,
+    perennial: false,
   },
   solar: {
     label: 'Solar farm (leased)',
@@ -146,6 +171,7 @@ export const CROPS: Readonly<Record<Crop, CropSpec>> = {
     nature: 0.5,
     cereal: false,
     breakCrop: true,
+    perennial: true,
   },
 };
 
@@ -157,6 +183,7 @@ export const PLANTABLE: readonly Crop[] = [
   'springBarley',
   'fieldBeans',
   'wildflowerMargin',
+  'grassLey',
   'fallow',
 ];
 
@@ -224,6 +251,9 @@ export const SUCCESSION = {
 
 export const MARKET = {
   base: { wheat: 185, barley: 165, rape: 400, beans: 230 } as Readonly<Record<Commodity, number>>,
+  /** Pounds per head: a finished lamb, a weaned suckled calf. */
+  stockBase: { lamb: 135, calf: 1_250 } as Readonly<Record<StockProduct, number>>,
+  stockVolatility: 0.07,
   /** Standard deviation of the seasonal price move. */
   volatility: 0.06,
   /** Pull back towards the base price each season, 0 to 1. */
@@ -240,6 +270,8 @@ export const YIELD = {
   secondCereal: 0.85,
   /** Any cereal after a break crop. */
   afterBreak: 1.06,
+  /** A cereal after a grass ley: fertility built up under grazing. */
+  afterLey: 1.12,
   /** Extra soil loss when a cereal follows a cereal. */
   continuousCerealSoil: -2,
 } as const;
@@ -351,13 +383,138 @@ export const SHOCKS: readonly MarketShock[] = [
     body: 'Poor harvests abroad lift prices.',
     context: 'Price spikes are rarer and shorter than the cost rises that hit farms.',
   },
+  {
+    id: 'lambSlump',
+    chance: 0.06,
+    title: 'Lamb prices fall',
+    body: 'A heavy supply of lamb and cheaper imports push the price down.',
+    context:
+      'The 2023 trade deals with Australia and New Zealand phase out tariffs on their lamb, which worries UK sheep farmers.',
+  },
+  {
+    id: 'beefRally',
+    chance: 0.08,
+    title: 'Beef prices climb',
+    body: 'Fewer cattle across Britain and Europe lift the price of store calves.',
+    context: 'Shrinking UK and EU suckler herds pushed beef and store cattle prices to records in 2025.',
+  },
 ];
+
+export interface LivestockSpec {
+  readonly label: string;
+  readonly unit: string;
+  readonly young: string;
+  readonly product: StockProduct;
+  /** Head one hectare of established grass will carry, with their young. */
+  readonly perHa: number;
+  readonly buyPrice: number;
+  /** What breeding stock fetch when sold off the farm. */
+  readonly sellPrice: number;
+  /** Feed, vet, bedding, shearing, replacements and extra labour, pounds per head per year. */
+  readonly costPerYear: number;
+  /** Young sold per head each year. */
+  readonly offspring: number;
+  readonly saleSeason: Season;
+  /** Head bought or sold per click. */
+  readonly batch: number;
+  /** Bought-in forage per head in a drought. */
+  readonly droughtFeed: number;
+  /** Cattle are housed in winter; sheep stay out. */
+  readonly housedInWinter: boolean;
+}
+
+export const LIVESTOCK: Readonly<Record<Livestock, LivestockSpec>> = {
+  ewes: {
+    label: 'Breeding ewes',
+    unit: 'ewe',
+    young: 'lambs',
+    product: 'lamb',
+    perHa: 8,
+    buyPrice: 210,
+    sellPrice: 150,
+    costPerYear: 90,
+    offspring: 1.5,
+    saleSeason: 'summer',
+    batch: 50,
+    droughtFeed: 12,
+    housedInWinter: false,
+  },
+  cows: {
+    label: 'Suckler cows',
+    unit: 'cow',
+    young: 'calves',
+    product: 'calf',
+    perHa: 1.6,
+    buyPrice: 2_100,
+    sellPrice: 1_600,
+    costPerYear: 600,
+    offspring: 0.9,
+    saleSeason: 'autumn',
+    batch: 10,
+    droughtFeed: 90,
+    housedInWinter: true,
+  },
+};
+
+/** Stock are bought at the autumn breeding sales. */
+export const STOCK_BUYING_SEASON: Season = 'autumn';
+
+export const GRAZING = {
+  /** Bought-in feed per hectare of grass the stock are short of, each season. */
+  shortfallPerHa: 250,
+} as const;
+
+export interface LivestockEvent {
+  readonly id: 'bluetongue' | 'tb';
+  readonly season: Season;
+  readonly chance: number;
+  readonly affects: readonly Livestock[];
+  readonly title: string;
+  readonly body: string;
+  readonly context: string;
+}
+
+export const LIVESTOCK_EVENTS: readonly LivestockEvent[] = [
+  {
+    id: 'bluetongue',
+    season: 'summer',
+    chance: 0.18,
+    affects: ['ewes', 'cows'],
+    title: 'Bluetongue on the farm',
+    body: 'Midges have spread bluetongue. A few animals died, and movement rules cut what buyers will pay this year.',
+    context:
+      'Bluetongue serotype 3 reached England in late 2023. From July 2025 the whole of England was one restricted zone.',
+  },
+  {
+    id: 'tb',
+    season: 'autumn',
+    chance: 0.12,
+    affects: ['cows'],
+    title: 'TB breakdown in the herd',
+    body: 'Reactors at the TB test are taken for slaughter with partial compensation. Calves can only go to approved finishing units, at a discount, and no cattle can be bought for a year.',
+    context:
+      'Bovine TB costs England around £100 million a year and leads to thousands of cattle being slaughtered every year.',
+  },
+];
+
+export const LIVESTOCK_EFFECT = {
+  bluetongueLoss: { ewes: 0.03, cows: 0.01 } as Readonly<Record<Livestock, number>>,
+  bluetonguePrice: 0.85,
+  tbLoss: 0.06,
+  /** Compensation as a share of what the cow would have sold for. */
+  tbCompensation: 0.6,
+  tbCalfPrice: 0.7,
+  /** Seasons a TB breakdown stops the farm buying cattle: long enough to miss the next autumn sales. */
+  tbSeasons: 5,
+} as const;
 
 export const SHOCK_EFFECT = {
   fertiliserSpike: 0.6,
   fuelSpike: 0.35,
   grainSlump: 0.85,
   grainRally: 1.12,
+  lambSlump: 0.85,
+  beefRally: 1.12,
 } as const;
 
 export interface TimelineEvent {

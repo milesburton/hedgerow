@@ -23,7 +23,34 @@ function tone(frequency: number, duration: number, type: OscillatorType, volume:
   osc.stop(start + duration + 0.02);
 }
 
+/** A wavering voice: a sawtooth with a fast wobble in pitch, for animal calls. */
+function call(frequency: number, duration: number, wobble: number, rate: number, volume: number): void {
+  if (muted) return;
+  context ??= new AudioContext();
+  const ctx = context;
+  const start = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const lfo = ctx.createOscillator();
+  const depth = ctx.createGain();
+  const gain = ctx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.value = frequency * (0.9 + Math.random() * 0.2);
+  lfo.frequency.value = rate;
+  depth.gain.value = wobble;
+  lfo.connect(depth).connect(osc.frequency);
+  gain.gain.setValueAtTime(0, start);
+  gain.gain.linearRampToValueAtTime(volume, start + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(start);
+  lfo.start(start);
+  osc.stop(start + duration + 0.02);
+  lfo.stop(start + duration + 0.02);
+}
+
 export const sounds = {
+  sheep: () => call(520, 0.45, 40, 28, 0.04),
+  cow: () => call(130, 0.7, 8, 5, 0.05),
   click: () => tone(660, 0.08, 'triangle', 0.08),
   plant: () => tone(420, 0.12, 'sine', 0.12),
   coin: () => {

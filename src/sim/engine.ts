@@ -2,12 +2,17 @@ import {
   CROPS,
   DELINKED_PAYMENTS,
   FARM_SHOP,
+  GRAZING,
+  LIVESTOCK,
+  LIVESTOCK_EFFECT,
+  LIVESTOCK_EVENTS,
   MARKET,
   MONEY,
   SCHEMES,
   SHOCK_EFFECT,
   SHOCKS,
   START,
+  STOCK_BUYING_SEASON,
   SUCCESSION,
   TIMELINE,
   WEATHER,
@@ -24,12 +29,14 @@ import type {
   FarmState,
   Field,
   Ledger,
+  Livestock,
   NewsItem,
   Prices,
   Season,
 } from './types.ts';
 
 const SEASONS: readonly Season[] = ['autumn', 'winter', 'spring', 'summer'];
+const STOCK: readonly Livestock[] = ['ewes', 'cows'];
 
 export function newGame(seed: number): FarmState {
   const base: FarmState = {
@@ -41,7 +48,10 @@ export function newGame(seed: number): FarmState {
     cash: START.cash,
     loan: 0,
     fields: startingFields(),
-    prices: { ...MARKET.base, fertiliserIndex: 1, fuelIndex: 1 },
+    stock: { ewes: 0, cows: 0 },
+    bred: { ewes: 0, cows: 0 },
+    tbUntil: 0,
+    prices: { ...MARKET.base, ...MARKET.stockBase, fertiliserIndex: 1, fuelIndex: 1 },
     forwardShare: 0,
     forwardPrices: null,
     sfiOpen: true,
@@ -64,7 +74,26 @@ export const totalHectares = (state: FarmState): number =>
 
 export const landValue = (state: FarmState): number => totalHectares(state) * MONEY.landValuePerHa;
 
-export const netWorth = (state: FarmState): number => state.cash - state.loan + landValue(state);
+/** What the breeding stock would fetch if sold today. */
+export const stockValue = (state: FarmState): number =>
+  STOCK.reduce((sum, kind) => sum + state.stock[kind] * LIVESTOCK[kind].sellPrice, 0);
+
+export const netWorth = (state: FarmState): number =>
+  state.cash - state.loan + landValue(state) + stockValue(state);
+
+/** Hectares of established grass ley the stock can graze. */
+export const grazingHa = (state: FarmState): number =>
+  state.fields
+    .filter((f) => f.owned && f.crop === 'grassLey' && f.drilled)
+    .reduce((sum, f) => sum + f.hectares, 0);
+
+/** Hectares of grass the current stock need. */
+export const grazingNeedHa = (state: FarmState): number =>
+  STOCK.reduce((sum, kind) => sum + state.stock[kind] / LIVESTOCK[kind].perHa, 0);
+
+/** How many more head of a kind the spare grass will carry. */
+export const stockRoom = (state: FarmState, kind: Livestock): number =>
+  Math.max(0, Math.floor((grazingHa(state) - grazingNeedHa(state)) * LIVESTOCK[kind].perHa + 1e-9));
 
 export function averageSoil(state: FarmState): number {
   const owned = state.fields.filter((f) => f.owned);
@@ -93,6 +122,7 @@ export function variableCostPerHa(crop: Crop, prices: Prices): number {
 
 export function rotationFactor(crop: Crop, previous: Crop | undefined): number {
   if (!CROPS[crop].cereal || previous === undefined) return 1;
+  if (previous === 'grassLey') return YIELD.afterLey;
   if (CROPS[previous].cereal) return crop === 'winterWheat' ? YIELD.secondCereal : 1;
   return YIELD.afterBreak;
 }
@@ -115,7 +145,8 @@ export function seasonLabel(state: Pick<FarmState, 'season' | 'year'>): string {
 export function canPlant(state: FarmState, field: Field, crop: Crop): string | null {
   if (!field.owned) return 'The field has been sold.';
   if (field.crop === 'solar') return 'The field is leased for solar.';
-  if (field.drilled && field.crop !== 'wildflowerMargin') return 'This year’s crop is already in the ground.';
+  if (field.drilled && field.crop !== null && !CROPS[field.crop].perennial)
+    return 'This year’s crop is already in the ground.';
   const spec = CROPS[crop];
   if (state.season === 'summer') return 'Harvest is under way: plan next year’s crops in autumn.';
   if (state.season !== 'autumn' && spec.sown === 'autumn') return 'Too late to sow a winter crop.';
@@ -141,6 +172,10 @@ export function decide(state: FarmState, decision: Decision): DecisionResult {
       return solarLease(state, decision.fieldId);
     case 'sellField':
       return sellField(state, decision.fieldId);
+    case 'buyStock':
+      return buyStock(state, decision.stock, decision.head);
+    case 'sellStock':
+      return sellStock(state, decision.stock, decision.head);
     case 'openFarmShop':
       return openFarmShop(state);
     case 'planSuccession':
@@ -159,10 +194,10 @@ function plant(state: FarmState, fieldId: string, crop: Crop): DecisionResult {
   const field = state.fields.find((f) => f.id === fieldId);
   if (!field) return fail('No such field.');
   const problem = canPlant(state, field, crop);
-  const keepsMargin = crop === 'wildflowerMargin' && field.crop === 'wildflowerMargin';
+  const keeps = CROPS[crop].perennial && field.crop === crop;
   return problem
     ? fail(problem)
-    : ok(updateField(state, fieldId, (f) => ({ ...f, crop, drilled: keepsMargin ? f.drilled : false })));
+    : ok(updateField(state, fieldId, (f) => ({ ...f, crop, drilled: keeps ? f.drilled : false })));
 }
 
 function forwardSell(state: FarmState, share: number): DecisionResult {
@@ -214,6 +249,37 @@ function sellField(state: FarmState, fieldId: string): DecisionResult {
   return ok({ ...sold, cash: sold.cash + proceeds });
 }
 
+function buyStock(state: FarmState, kind: Livestock, head: number): DecisionResult {
+  const spec = LIVESTOCK[kind];
+  if (!Number.isInteger(head) || head <= 0) return fail('Buy a whole number of animals.');
+  if (state.season !== STOCK_BUYING_SEASON) return fail('Breeding stock are bought at the autumn sales.');
+  if (kind === 'cows' && state.turn < state.tbUntil)
+    return fail('TB restrictions: no cattle can come onto the farm.');
+  const room = stockRoom(state, kind);
+  if (head > room) {
+    return fail(
+      room === 0
+        ? 'No spare grass. Sow a grass ley first: it carries stock once established.'
+        : `The grass will only carry ${room} more ${room === 1 ? spec.unit : `${spec.unit}s`}.`,
+    );
+  }
+  return ok({
+    ...state,
+    stock: { ...state.stock, [kind]: state.stock[kind] + head },
+    cash: state.cash - head * spec.buyPrice,
+  });
+}
+
+function sellStock(state: FarmState, kind: Livestock, head: number): DecisionResult {
+  const sold = Math.min(head, state.stock[kind]);
+  if (sold <= 0) return fail(`There are no ${LIVESTOCK[kind].unit}s to sell.`);
+  return ok({
+    ...state,
+    stock: { ...state.stock, [kind]: state.stock[kind] - sold },
+    cash: state.cash + sold * LIVESTOCK[kind].sellPrice,
+  });
+}
+
 function openFarmShop(state: FarmState): DecisionResult {
   if (state.farmShop) return fail('The farm shop is already open.');
   return ok({ ...state, farmShop: true, cash: state.cash - FARM_SHOP.setupCost });
@@ -262,6 +328,7 @@ export function endSeason(state: FarmState): FarmState {
     sow,
     weather,
     harvest,
+    livestock,
     payments,
     costs,
     succession,
@@ -355,8 +422,17 @@ function applyWeather(step: Step, id: string): Step {
             : f,
         ),
       );
-    case 'drought':
-      return withFields(step, scale(growing, WEATHER_EFFECT.droughtYield));
+    case 'drought': {
+      const forage = STOCK.reduce(
+        (sum, kind) => sum + step.state.stock[kind] * LIVESTOCK[kind].droughtFeed,
+        0,
+      );
+      return pay(
+        withFields(step, scale(growing, WEATHER_EFFECT.droughtYield)),
+        'Drought: bought-in forage',
+        -forage,
+      );
+    }
     case 'wetHarvest':
       return { ...step, state: { ...step.state, prices: wetHarvestPrices(step.state.prices) } };
     default:
@@ -417,10 +493,69 @@ function closeCropYear(field: Field): Field {
     ...field,
     soil: clampSoil(field.soil + spec.soil + continuous),
     history: [crop, ...field.history].slice(0, 6),
-    crop: crop === 'solar' || crop === 'wildflowerMargin' ? crop : null,
-    drilled: crop === 'wildflowerMargin' ? field.drilled : false,
+    crop: spec.perennial ? crop : null,
+    drilled: spec.perennial ? field.drilled : false,
     yieldFactor: 1,
   };
+}
+
+function livestock(step: Step): Step {
+  const events = LIVESTOCK_EVENTS.filter((e) => e.season === step.state.season).reduce((current, event) => {
+    if (event.affects.every((kind) => current.state.stock[kind] === 0)) return current;
+    const r = roll(current);
+    if (r.value >= event.chance) return r.step;
+    return tell(livestockEvent(r.step, event.id), {
+      title: event.title,
+      body: event.body,
+      context: event.context,
+      tone: 'bad',
+    });
+  }, step);
+  const sold = STOCK.reduce((current, kind) => {
+    const spec = LIVESTOCK[kind];
+    const s = current.state;
+    const breeding = Math.min(s.bred[kind], s.stock[kind]);
+    if (s.season !== spec.saleSeason || breeding === 0) return current;
+    const young = Math.round(breeding * spec.offspring);
+    return pay(current, `Sold ${young} ${spec.young}`, Math.round(young * s.prices[spec.product]));
+  }, events);
+  const s =
+    sold.state.season === STOCK_BUYING_SEASON ? { ...sold.state, bred: { ...sold.state.stock } } : sold.state;
+  const upkeep = STOCK.reduce((sum, kind) => sum + (s.stock[kind] * LIVESTOCK[kind].costPerYear) / 4, 0);
+  const shortfall = Math.max(0, grazingNeedHa(s) - grazingHa(s)) * GRAZING.shortfallPerHa;
+  return pay(
+    pay({ ...sold, state: s }, 'Livestock: feed, vet, bedding', -Math.round(upkeep)),
+    'Bought-in feed: not enough grass',
+    -Math.round(shortfall),
+  );
+}
+
+function livestockEvent(step: Step, id: 'bluetongue' | 'tb'): Step {
+  const s = step.state;
+  if (id === 'bluetongue') {
+    const f = LIVESTOCK_EFFECT.bluetonguePrice;
+    const stock = {
+      ewes: Math.round(s.stock.ewes * (1 - LIVESTOCK_EFFECT.bluetongueLoss.ewes)),
+      cows: Math.round(s.stock.cows * (1 - LIVESTOCK_EFFECT.bluetongueLoss.cows)),
+    };
+    return {
+      ...step,
+      state: { ...s, stock, prices: { ...s.prices, lamb: s.prices.lamb * f, calf: s.prices.calf * f } },
+    };
+  }
+  const lost = Math.max(1, Math.round(s.stock.cows * LIVESTOCK_EFFECT.tbLoss));
+  const culled = Math.min(lost, s.stock.cows);
+  const restricted: Step = {
+    ...step,
+    state: {
+      ...s,
+      stock: { ...s.stock, cows: s.stock.cows - culled },
+      tbUntil: s.turn + LIVESTOCK_EFFECT.tbSeasons,
+      prices: { ...s.prices, calf: s.prices.calf * LIVESTOCK_EFFECT.tbCalfPrice },
+    },
+  };
+  const compensation = culled * LIVESTOCK.cows.sellPrice * LIVESTOCK_EFFECT.tbCompensation;
+  return pay(restricted, `TB compensation for ${culled} cows`, Math.round(compensation));
 }
 
 function payments(step: Step): Step {
@@ -503,7 +638,7 @@ function gaussian(a: number, b: number): number {
 }
 
 function markets(step: Step): Step {
-  const r = draws(step.state.rng, 8 + SHOCKS.length);
+  const r = draws(step.state.rng, 12 + SHOCKS.length);
   const v = (i: number) => r.values[i] ?? 0.5;
   const p = step.state.prices;
   const walk = (commodity: Commodity, i: number): number => {
@@ -511,20 +646,27 @@ function markets(step: Step): Step {
     const pulled = p[commodity] + (base - p[commodity]) * MARKET.reversion;
     return pulled * (1 + MARKET.volatility * gaussian(v(i), v(i + 4)));
   };
+  const walkStock = (product: 'lamb' | 'calf', i: number): number => {
+    const base = MARKET.stockBase[product];
+    const pulled = p[product] + (base - p[product]) * MARKET.reversion;
+    return pulled * (1 + MARKET.stockVolatility * gaussian(v(i), v(i + 2)));
+  };
   const decay = (index: number) => 1 + (index - 1) * (1 - MARKET.indexDecay);
   const moved: Prices = {
     wheat: walk('wheat', 0),
     barley: walk('barley', 1),
     rape: walk('rape', 2),
     beans: walk('beans', 3),
+    lamb: walkStock('lamb', 8),
+    calf: walkStock('calf', 9),
     fertiliserIndex: decay(p.fertiliserIndex),
     fuelIndex: decay(p.fuelIndex),
   };
   const shocked = SHOCKS.reduce(
     (current, shock, i) => {
-      if (v(8 + i) >= shock.chance) return current;
+      if (v(12 + i) >= shock.chance) return current;
       const prices = applyShock(current.state.prices, shock.id);
-      const tone = shock.id === 'grainRally' ? 'good' : 'bad';
+      const tone = shock.id === 'grainRally' || shock.id === 'beefRally' ? 'good' : 'bad';
       return tell(
         { ...current, state: { ...current.state, prices } },
         { title: shock.title, body: shock.body, context: shock.context, tone },
@@ -552,6 +694,10 @@ function applyShock(prices: Prices, id: string): Prices {
         beans: prices.beans * f,
       };
     }
+    case 'lambSlump':
+      return { ...prices, lamb: prices.lamb * SHOCK_EFFECT.lambSlump };
+    case 'beefRally':
+      return { ...prices, calf: prices.calf * SHOCK_EFFECT.beefRally };
     default:
       return prices;
   }

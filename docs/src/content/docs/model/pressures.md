@@ -51,6 +51,22 @@ after fertiliser.
 **Cabbage stem flea beetle.** Neonicotinoid seed treatments were banned in 2018. Since then flea beetle
 has made oilseed rape a gamble. In the game an attack halves the rape yield.
 
+## Livestock
+
+**Bluetongue.** Bluetongue serotype 3, spread by midges, reached England in late 2023. From July
+2025 the whole of England was one restricted zone, with vaccination allowed. In the game an outbreak
+kills a few animals and cuts lamb and calf prices for the season.
+
+**Bovine TB.** TB costs England around £100 million a year and leads to thousands of cattle being
+slaughtered every year. A breakdown puts the herd under restrictions. In the game reactors are culled
+with partial compensation, calves sell at a discount to approved finishing units, and no cattle can
+be bought for a year.
+
+**Lamb and beef prices.** The 2023 trade deals with Australia and New Zealand phase out tariffs on
+their lamb, which worries UK sheep farmers. In the game a lamb slump takes 15% off the price.
+Beef went the other way: shrinking UK and EU suckler herds pushed beef and store cattle prices to
+records in 2025, which the game models as an occasional beef rally.
+
 ## Markets
 
 UK grain prices follow world markets. A big world harvest pushes them down; poor harvests abroad lift
